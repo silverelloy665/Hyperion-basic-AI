@@ -1,0 +1,240 @@
+import asyncio
+import aiohttp
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+import os
+from typing import Optional, Dict, Any
+
+
+async def get_weather(location: str) -> Dict[str, Any]:
+    """
+    Get weather information for a given location
+    
+    Args:
+        location (str): The location to get weather for
+        
+    Returns:
+        Dict[str, Any]: Weather data
+    """
+    # You'll need to get an API key from a weather service like OpenWeatherMap
+    # For now, this is a placeholder implementation
+    
+    api_key = os.getenv("WEATHER_API_KEY")
+    if not api_key:
+        return {
+            "error": "Weather API key not configured",
+            "location": location,
+            "message": "Please set WEATHER_API_KEY environment variable"
+        }
+    
+    try:
+        async with aiohttp.ClientSession() as session:
+            url = f"http://api.openweathermap.org/data/2.5/weather"
+            params = {
+                "q": location,
+                "appid": api_key,
+                "units": "metric"
+            }
+            
+            async with session.get(url, params=params) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    return {
+                        "location": data.get("name"),
+                        "temperature": data["main"]["temp"],
+                        "description": data["weather"][0]["description"],
+                        "humidity": data["main"]["humidity"],
+                        "status": "success"
+                    }
+                else:
+                    return {
+                        "error": "Failed to fetch weather data",
+                        "status_code": response.status,
+                        "location": location
+                    }
+                    
+    except Exception as e:
+        return {
+            "error": f"Weather API error: {str(e)}",
+            "location": location
+        }
+
+
+async def search_web(query: str, num_results: int = 5) -> Dict[str, Any]:
+    """
+    Search the web for a given query
+    
+    Args:
+        query (str): Search query
+        num_results (int): Number of results to return
+        
+    Returns:
+        Dict[str, Any]: Search results
+    """
+    # This is a placeholder implementation
+    # You might want to use services like SerpAPI, Google Custom Search, or Bing Search API
+    
+    search_api_key = os.getenv("SEARCH_API_KEY")
+    if not search_api_key:
+        return {
+            "error": "Search API key not configured",
+            "query": query,
+            "message": "Please set SEARCH_API_KEY environment variable"
+        }
+    
+    try:
+        # Placeholder implementation - replace with actual search API
+        return {
+            "query": query,
+            "results": [
+                {
+                    "title": f"Sample result for: {query}",
+                    "url": "https://example.com",
+                    "snippet": "This is a placeholder search result."
+                }
+            ],
+            "status": "success"
+        }
+        
+    except Exception as e:
+        return {
+            "error": f"Search API error: {str(e)}",
+            "query": query
+        }
+
+
+async def send_email(to_email: str, subject: str, body: str, from_email: Optional[str] = None) -> Dict[str, Any]:
+    """
+    Send an email
+    
+    Args:
+        to_email (str): Recipient email address
+        subject (str): Email subject
+        body (str): Email body
+        from_email (str, optional): Sender email address
+        
+    Returns:
+        Dict[str, Any]: Email send result
+    """
+    
+    # Get email configuration from environment variables
+    smtp_server = os.getenv("SMTP_SERVER", "smtp.gmail.com")
+    smtp_port = int(os.getenv("SMTP_PORT", "587"))
+    email_user = os.getenv("EMAIL_USER")
+    email_password = os.getenv("EMAIL_PASSWORD")
+    
+    print(f"Debug - Email User: {email_user}")
+    print(f"Debug - SMTP Server: {smtp_server}:{smtp_port}")
+    
+    if not email_user or not email_password:
+        return {
+            "error": "Email credentials not configured",
+            "message": "Please set EMAIL_USER and EMAIL_PASSWORD environment variables",
+            "debug": {
+                "email_user_set": bool(email_user),
+                "email_password_set": bool(email_password),
+                "smtp_server": smtp_server,
+                "smtp_port": smtp_port
+            }
+        }
+    
+    if not from_email:
+        from_email = email_user
+    
+    try:
+        print(f"Attempting to connect to {smtp_server}:{smtp_port}")
+        
+        # Create message
+        msg = MIMEMultipart()
+        msg['From'] = from_email
+        msg['To'] = to_email
+        msg['Subject'] = subject
+        
+        # Add body to email
+        msg.attach(MIMEText(body, 'plain'))
+        
+        # Create SMTP session
+        server = smtplib.SMTP(smtp_server, smtp_port)
+        server.set_debuglevel(1)  # Enable debug output
+        server.starttls()  # Enable security
+        
+        print("Attempting to login...")
+        server.login(email_user, email_password)
+        
+        # Send email
+        text = msg.as_string()
+        print(f"Sending email to {to_email}")
+        server.sendmail(from_email, to_email, text)
+        server.quit()
+        
+        return {
+            "status": "success",
+            "message": f"Email sent successfully to {to_email}",
+            "to": to_email,
+            "subject": subject
+        }
+        
+    except smtplib.SMTPAuthenticationError as e:
+        return {
+            "error": "Authentication failed",
+            "message": "Check your email and app password. For Gmail, you need an App Password, not your regular password.",
+            "details": str(e),
+            "to": to_email,
+            "subject": subject
+        }
+    except smtplib.SMTPException as e:
+        return {
+            "error": f"SMTP error: {str(e)}",
+            "message": "Check your SMTP server settings",
+            "to": to_email,
+            "subject": subject
+        }
+    except Exception as e:
+        return {
+            "error": f"Failed to send email: {str(e)}",
+            "to": to_email,
+            "subject": subject
+        }
+
+
+# Additional utility functions you might need
+
+async def download_file(url: str, filename: str) -> Dict[str, Any]:
+    """
+    Download a file from a URL
+    
+    Args:
+        url (str): URL to download from
+        filename (str): Local filename to save to
+        
+    Returns:
+        Dict[str, Any]: Download result
+    """
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.get(url) as response:
+                if response.status == 200:
+                    with open(filename, 'wb') as f:
+                        async for chunk in response.content.iter_chunked(1024):
+                            f.write(chunk)
+                    
+                    return {
+                        "status": "success",
+                        "message": f"File downloaded successfully as {filename}",
+                        "filename": filename,
+                        "url": url
+                    }
+                else:
+                    return {
+                        "error": f"Failed to download file: HTTP {response.status}",
+                        "url": url,
+                        "filename": filename
+                    }
+                    
+    except Exception as e:
+        return {
+            "error": f"Download error: {str(e)}",
+            "url": url,
+            "filename": filename
+        }
